@@ -67,16 +67,21 @@ class Roster:
         return list(found.values())
 
     async def member(self, user_id: str) -> Member | None:
-        """查一位群友，不在群里时返回 None。"""
+        """查一位群友，不在群里时返回 None。以完整名单为准，名单读不到才单独查。"""
         try:
-            answer = await self._call("get_group_member_info", user_id=int(user_id), no_cache=False)
-            if isinstance(answer, dict) and "user_id" not in answer and isinstance(answer.get("data"), dict):
-                answer = answer["data"]
-            if isinstance(answer, dict) and str(answer.get("user_id")) == user_id:
-                return self._member(answer)
-        except Exception as exc:  # 各家协议端对「不在群里」的报错不一样，用完整名单再确认一次
-            logger.debug(f"[今日老婆] get_group_member_info 失败，改查完整名单：{exc!r}")
-        return next((member for member in await self.members() if member.id == user_id), None)
+            return next((member for member in await self.members() if member.id == user_id), None)
+        except RosterError as exc:
+            logger.debug(f"[今日老婆] {exc}，改为单独查询")
+            try:
+                answer = await self._call("get_group_member_info", user_id=int(user_id), no_cache=False)
+            except Exception:
+                raise exc from None
+        if isinstance(answer, dict) and isinstance(answer.get("data"), dict):
+            answer = answer["data"]
+        # 有的协议端对群外的人也返回成功，只是昵称和名片都是空的，这种不能当作在群里
+        if not isinstance(answer, dict) or not (answer.get("card") or answer.get("nickname")):
+            return None
+        return self._member(answer) if str(answer.get("user_id")) == user_id else None
 
     def _member(self, item: Any) -> Member | None:
         if not isinstance(item, dict) or not item.get("user_id"):

@@ -40,18 +40,24 @@ async def test_wrapped_list_is_accepted(plugin):
     assert "配对成功：甲" in await Player(plugin, bot)("draw")
 
 
-async def test_member_info_falls_back_to_full_list(plugin):
-    """有的协议端单查会报错，名单里有这个人就照样算在群里。"""
-    for broken in (RuntimeError("不支持"), None.__class__, {"data": None}, {"user_id": 1}):
-        bot = Bot([ME, A], get_group_member_info=broken)
-        assert "许愿成功" in await Player(plugin, bot)("wish", A)
-        plugin.storage.reset(["pairs", "usage"], None, plugin.service.today()[0])
+async def test_target_is_checked_against_full_list(plugin):
+    """SnowLuma 对群外的人也返回成功，只是内容是空的，不能因此许愿到群外。"""
+    shell = {"user_id": int(A), "nickname": "", "card": "", "join_time": 0, "role": "member"}
+    for bot in (
+        Bot([ME], get_group_member_info=shell),
+        Bot([ME], get_group_member_info={**shell, "nickname": "退群的人"}),
+    ):
+        for command in ("wish", "rob"):
+            assert "群里找不到" in await Player(plugin, bot)(command, A)
+    broken = Bot(get_group_member_list=RuntimeError("超时"), get_group_member_info=shell)
+    assert "群里找不到" in await Player(plugin, broken)("wish", A)
 
 
-async def test_member_info_uses_card_first(plugin):
-    bot = Bot(get_group_member_info={"data": {"user_id": int(A), "card": "群名片", "nickname": "昵称"}})
+async def test_member_info_is_used_when_list_fails(plugin):
+    info = {"data": {"user_id": int(A), "card": "群名片", "nickname": "昵称"}}
+    bot = Bot(get_group_member_list=RuntimeError("超时"), get_group_member_info=info)
     assert "群名片" in await Player(plugin, bot)("wish", A)
-    assert bot.calls[0] == (
+    assert bot.calls[1] == (
         "get_group_member_info",
         {"group_id": int(GROUP), "user_id": int(A), "no_cache": False, "self_id": int(BOT)},
     )
