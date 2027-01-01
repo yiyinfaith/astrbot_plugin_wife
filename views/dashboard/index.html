@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>今日老婆管理</title>
+    <script>
+      (function () {
+        var theme = new URLSearchParams(window.location.search).get("theme");
+        document.documentElement.dataset.theme = theme === "dark" || theme === "light"
+          ? theme
+          : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      })();
+    </script>
+    <link rel="stylesheet" href="./style.css?v=1.0.0" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="side-nav" aria-label="今日老婆管理导航">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v3M16 2.5v3M5.5 4.5h13a2 2 0 0 1 2 2v12a2.5 2.5 0 0 1-2.5 2.5H6a2.5 2.5 0 0 1-2.5-2.5v-12a2 2 0 0 1 2-2z" /><path d="M12 18s-4-2.3-4-5a2.1 2.1 0 0 1 4-.9 2.1 2.1 0 0 1 4 .9c0 2.7-4 5-4 5z" /></svg>
+          </div>
+          <div>
+            <p class="eyebrow">DAILY WIFE</p>
+            <h1>今日老婆管理</h1>
+          </div>
+        </div>
+        <nav id="nav" class="nav-list" aria-label="板块">
+          <button type="button" data-view="overview" class="active" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z" /></svg>
+            <span>总览</span>
+          </button>
+          <button type="button" data-view="pairs">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15.400 4 9.500A4.400 4.400 0 0 1 12 7a4.400 4.400 0 0 1 8 2.500C20 15.400 12 20 12 20z" /></svg>
+            <span>配对列表</span>
+          </button>
+          <button type="button" data-view="blacklist">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500" /><path d="M6 6l12 12" /></svg>
+            <span>黑名单</span>
+          </button>
+          <button type="button" data-view="reset">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v5h5" /></svg>
+            <span>数据重置</span>
+          </button>
+        </nav>
+      </aside>
+
+      <main class="workspace">
+        <header class="masthead">
+          <div>
+            <h2 id="title">总览</h2>
+            <p id="hint" class="muted"></p>
+          </div>
+          <button id="refresh" class="btn tonal" type="button">刷新</button>
+        </header>
+
+        <section id="view-overview" class="view">
+          <div class="metrics">
+            <div class="metric"><span>今日配对</span><strong id="m-pairs">—</strong><small id="m-pairs-note">—</small></div>
+            <div class="metric"><span>许愿与强娶</span><strong id="m-moves">—</strong><small id="m-moves-note">—</small></div>
+            <div class="metric"><span>今日分手</span><strong id="m-breakups">—</strong><small id="m-breakups-note">—</small></div>
+            <div class="metric"><span>冷静期</span><strong id="m-cooling">—</strong><small id="m-cooling-note">—</small></div>
+          </div>
+          <div class="panel">
+            <h3>各群情况</h3>
+            <div id="groups" class="rows"></div>
+          </div>
+        </section>
+
+        <section id="view-pairs" class="view hidden">
+          <div class="panel">
+            <div class="toolbar">
+              <input id="pair-search" type="search" maxlength="50" placeholder="搜索昵称、QQ 号或群号" aria-label="搜索配对" />
+              <div><select id="pair-group" aria-label="按群筛选"></select></div>
+              <div><select id="pair-day" aria-label="选择日期"></select></div>
+            </div>
+            <p id="pair-count" class="muted" aria-live="polite"></p>
+            <div id="pairs" class="rows"></div>
+            <div id="pager" class="pager hidden">
+              <button id="prev" class="btn line" type="button">上一页</button>
+              <span id="page" class="muted"></span>
+              <button id="next" class="btn line" type="button">下一页</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-blacklist" class="view hidden">
+          <form id="ban-form" class="panel">
+            <h3>添加黑名单</h3>
+            <div class="ban-fields">
+              <label class="field"><span>QQ 号</span><input id="ban-user" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="例如 123456789" /></label>
+              <div class="field"><span>生效范围</span><select id="ban-scope" aria-label="生效范围"></select></div>
+              <label id="ban-group-field" class="field hidden"><span>群号</span><input id="ban-group" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="例如 987654321" /></label>
+              <button id="ban-add" class="btn primary" type="submit">添加</button>
+            </div>
+          </form>
+          <div class="panel">
+            <h3 id="ban-title">名单</h3>
+            <div id="bans" class="rows"></div>
+          </div>
+        </section>
+
+        <section id="view-reset" class="view hidden">
+          <form id="reset-form" class="panel">
+            <div class="field reset-scope"><span>重置范围</span><select id="reset-group" aria-label="重置范围"></select></div>
+            <div id="reset-options" class="options" role="group" aria-label="要重置的内容"></div>
+            <button id="reset-go" class="btn danger" type="submit">重置所选内容</button>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <div id="confirm" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div class="panel modal-panel">
+        <h3 id="confirm-title"></h3>
+        <p id="confirm-text"></p>
+        <div class="modal-actions">
+          <button id="confirm-cancel" class="btn line" type="button">取消</button>
+          <button id="confirm-ok" class="btn danger" type="button"></button>
+        </div>
+      </div>
+    </div>
+    <div id="snackbar" class="snackbar hidden" role="status"></div>
+    <script type="module" src="./app.js?v=1.0.0"></script>
+  </body>
+</html>

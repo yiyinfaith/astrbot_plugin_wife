@@ -1,0 +1,95 @@
+{
+  "pairing": {
+    "type": "object",
+    "description": "配对与分手规则",
+    "hint": "每天零点自动重新开始，不用手动重置",
+    "items": {
+      "max_daily_breakups": {
+        "type": "int",
+        "description": "每日分手次数上限",
+        "hint": "每个人每天最多能分手几次，防止反复抽人。填 0 不限制",
+        "default": 3
+      },
+      "breakup_block_hours": {
+        "type": "int",
+        "description": "超限屏蔽时长（小时）",
+        "hint": "次数用完还想分手的人，会被暂停使用配对玩法这么久。填 0 表示只拒绝分手，不暂停",
+        "default": 24
+      },
+      "cooling_hours": {
+        "type": "int",
+        "description": "分手冷静期（小时）",
+        "hint": "两个人分手后，这段时间内不会再配到一起，许愿和强娶也不行。填 0 表示分手后马上可以再配对",
+        "default": 48
+      }
+    }
+  },
+  "interaction": {
+    "type": "object",
+    "description": "进阶互动次数",
+    "hint": "每个人在每个群里分开计算，零点后恢复",
+    "items": {
+      "daily_wishes": {
+        "type": "int",
+        "description": "每日许愿次数",
+        "hint": "许愿可以直接指定一位还没有伴侣的群友，成功才算一次。填 0 不限制",
+        "default": 1
+      },
+      "daily_robs": {
+        "type": "int",
+        "description": "每日强娶次数",
+        "hint": "强娶会抢走别人的伴侣，成功与否都算一次。填 0 不限制",
+        "default": 2
+      },
+      "daily_locks": {
+        "type": "int",
+        "description": "每日锁定次数",
+        "hint": "锁定后当天不会被别人强娶。填 0 不限制",
+        "default": 1
+      },
+      "rob_cooldown_seconds": {
+        "type": "int",
+        "description": "强娶冷却时间（秒）",
+        "hint": "同一个人两次强娶之间要等多久，避免刷屏。填 0 不用等",
+        "default": 30
+      }
+    }
+  },
+  "display": {
+    "type": "object",
+    "description": "卡片与显示",
+    "items": {
+      "use_card": {
+        "type": "bool",
+        "description": "使用卡片图片",
+        "hint": "打开后配对、分手等结果做成一张图片发送；关闭后发文字和对方头像",
+        "default": true
+      },
+      "show_avatar": {
+        "type": "bool",
+        "description": "显示 QQ 头像",
+        "hint": "关闭后不下载头像，卡片上用昵称的第一个字代替",
+        "default": true
+      },
+      "name_max_length": {
+        "type": "int",
+        "description": "昵称显示长度",
+        "hint": "昵称超过这么多个字时，后面用省略号代替",
+        "default": 10
+      }
+    }
+  },
+  "privacy": {
+    "type": "object",
+    "description": "隐私屏蔽",
+    "hint": "QQ 群管家、QQ 官方机器人和机器人自己始终不参与，不用填",
+    "items": {
+      "blacklist": {
+        "type": "list",
+        "description": "黑名单",
+        "hint": "名单里的人不会被抽到、许愿或强娶，也不能自己抽。直接填 QQ 号对所有群生效；只想对一个群生效就填「群号:QQ号」。也可以在「今日老婆管理」页面里增删，两边的名单同时有效",
+        "default": []
+      }
+    }
+  }
+}

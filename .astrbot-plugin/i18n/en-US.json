@@ -1,0 +1,74 @@
+{
+  "metadata": {
+    "display_name": "Daily Wife",
+    "short_desc": "Draw a daily partner from your group, with wishes, steals and locks",
+    "desc": "Draws one group member as your partner each day. Members can wish for someone, steal a partner, lock the pairing or break up, with results shown as picture cards and a management page included. Works through OneBot v11 with SnowLuma, LLBot and other standard implementations, no setup required"
+  },
+  "views": {
+    "dashboard": {
+      "title": "Daily Wife",
+      "description": "Browse today's pairs, manage the blacklist, and reset pairs, cooling-off periods and breakup records"
+    }
+  },
+  "config": {
+    "pairing": {
+      "description": "Pairing and breakups",
+      "hint": "Everything starts over at midnight automatically",
+      "max_daily_breakups": {
+        "description": "Breakups per day",
+        "hint": "How many times one person can break up each day. 0 means no limit"
+      },
+      "breakup_block_hours": {
+        "description": "Suspension after the limit (hours)",
+        "hint": "Anyone who tries to break up past the limit cannot use pairing for this long. 0 only refuses the breakup"
+      },
+      "cooling_hours": {
+        "description": "Cooling-off period (hours)",
+        "hint": "Two people who broke up cannot be paired again during this time, including by wish or steal. 0 turns it off"
+      }
+    },
+    "interaction": {
+      "description": "Daily actions",
+      "hint": "Counted per person and per group, restored at midnight",
+      "daily_wishes": {
+        "description": "Wishes per day",
+        "hint": "A wish picks a specific member who has no partner yet. Only successful wishes count. 0 means no limit"
+      },
+      "daily_robs": {
+        "description": "Steals per day",
+        "hint": "A steal takes someone else's partner. Every attempt counts, successful or not. 0 means no limit"
+      },
+      "daily_locks": {
+        "description": "Locks per day",
+        "hint": "A locked pair cannot be stolen for the rest of the day. 0 means no limit"
+      },
+      "rob_cooldown_seconds": {
+        "description": "Steal cooldown (seconds)",
+        "hint": "How long one person must wait between two steals. 0 means no wait"
+      }
+    },
+    "display": {
+      "description": "Cards and display",
+      "use_card": {
+        "description": "Send picture cards",
+        "hint": "When off, results are sent as text with the partner's avatar"
+      },
+      "show_avatar": {
+        "description": "Show QQ avatars",
+        "hint": "When off, avatars are not downloaded and cards show the first character of the name"
+      },
+      "name_max_length": {
+        "description": "Name length",
+        "hint": "Longer names are cut off with an ellipsis"
+      }
+    },
+    "privacy": {
+      "description": "Privacy",
+      "hint": "The QQ group assistant, official QQ bots and the bot itself never take part",
+      "blacklist": {
+        "description": "Blacklist",
+        "hint": "People listed here are never drawn, wished for or stolen, and cannot draw either. Enter a QQ number for all groups, or \"group:QQ\" for one group. The management page has its own list, and both apply"
+      }
+    }
+  }
+}
