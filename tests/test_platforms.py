@@ -1,5 +1,6 @@
 """QQ 以外的平台：用 AstrBot 真实的事件类，只把网络客户端换成假的。"""
 
+import asyncio
 import types
 from unittest.mock import AsyncMock, MagicMock
 
@@ -307,3 +308,58 @@ def test_upgrade_from_first_version(tmp_path):
 def test_blacklist_covers_other_platforms(plugin, group):
     plugin.storage.add_blacklist(group, "ou_x", 0)
     assert plugin.service.excluded(group) == {"ou_x"} and plugin.service.excluded("2") == set()
+
+
+# ---------- 读名单的时机 ----------
+
+
+class Listing(AstrMessageEvent):
+    people: list = []
+    reads = 0
+
+    async def get_group(self, group_id=None, **kwargs):
+        Listing.reads += 1
+        await asyncio.sleep(0.01)
+        return Group("room", members=[MessageMember(user, name) for user, name in Listing.people])
+
+
+@pytest.fixture
+def listing(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(platforms, "time", NS(monotonic=lambda: now[0]))  # 不能动事件循环用的时钟
+    Listing.reads, Listing.people = 0, [("a", "甲"), ("b", "b"), ("c", "丙"), ("d", "丁")]
+    return now
+
+
+async def test_concurrent_draws_read_the_list_once(plugin, listing):
+    draw = lambda user: send(plugin, make_event("misskey", user, "今日老婆", kind=Listing))
+    await asyncio.gather(*(draw(user) for user in "abcd"))
+    assert Listing.reads == 1
+    assert all(partner(plugin, "misskey", user) for user in "abcd")
+
+
+async def test_list_is_reread_for_newcomers_and_after_empty(plugin, listing):
+    wish = lambda text, user="a": send(plugin, make_event("misskey", user, f"许愿 {text}", kind=Listing))
+    Listing.people = []
+    assert "找不到这位群友" in await wish("新人")
+    Listing.people = [("a", "甲"), ("new", "新人"), ("b", "b")]
+    assert "找不到这位群友" in await wish("新人") and Listing.reads == 1  # 一分钟内不反复读
+    listing[0] += 60
+    assert "找不到这位群友" in await wish("更新的人") and Listing.reads == 2
+    Listing.people.append(("newer", "更新的人"))
+    listing[0] += 60
+    assert "许愿成功：更新的人" in await wish("更新的人") and Listing.reads == 3
+    found = await roster(plugin, make_event("misskey", "b", kind=Listing))
+    assert {member.id: member.name for member in found}["b"] == "b"
+
+
+async def test_renamed_command_keeps_spaces_in_names(plugin):
+    """在 AstrBot 里把指令改成带空格的名字，也能找到昵称里有空格的人。"""
+    await send(plugin, make_event("lark", "ou_a", "早", name="张 三"))
+    [handler] = [h for h in star_handlers_registry if h.handler_full_name == f"{main.__name__}_wish"]
+    command = handler.event_filters[0]
+    command.command_name, command._cmpl_cmd_names = "老婆 许愿", None
+    try:
+        assert "许愿成功：张 三" in await send(plugin, make_event("lark", "ou_me", "老婆 许愿 张 三"))
+    finally:
+        command.command_name, command._cmpl_cmd_names = "许愿", None

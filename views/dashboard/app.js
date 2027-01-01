@@ -1,4 +1,4 @@
-import { CustomSelect } from "./custom-select.js?v=1.0.0-3";
+import { CustomSelect } from "./custom-select.js?v=1.0.0-4";
 
 const bridge = window.AstrBotPluginView;
 const $ = (id) => document.getElementById(id);
@@ -93,6 +93,11 @@ async function loadPairs() {
   const { group, day, q, page } = state;
   const data = await bridge.apiGet("pairs", { group, day, q, page });
   if (run !== state.run) return; // 筛选条件又变了，等新的结果
+  const gone = { day: day && !data.days.includes(day), group: group && !state.groups.some(({ id }) => id === group) };
+  if (gone.day || gone.group) { // 选着的日期或群已经被重置清掉，改回默认再查
+    Object.assign(state, { day: gone.day ? "" : day, group: gone.group ? "" : group, page: 1 });
+    return loadPairs();
+  }
   state.page = data.page;
   fill($("pair-group"), [["", "全部群"], ...state.groups.map(({ id }) => [id, groupLabel(id)])], group);
   fill($("pair-day"), data.days.map((value) => [value, value === data.today ? `今天（${value}）` : value]), day || data.today);

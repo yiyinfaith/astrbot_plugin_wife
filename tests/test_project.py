@@ -94,7 +94,7 @@ def test_command_filter_parses_targets():
             parse = lambda *words: item.validate_and_convert_params(list(words), item.handler_params)
             assert parse() == {"target": ""}
             assert parse("123456") == {"target": "123456"}
-            assert parse("@小", "明(123456)")["target"] == "@小"
+            assert parse("@小", "明(123456)")["target"] == "@小 明(123456)"
             return
     raise AssertionError("没有找到许愿指令")
 

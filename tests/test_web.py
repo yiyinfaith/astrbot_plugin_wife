@@ -144,7 +144,7 @@ async def test_reset_everything_and_history(plugin, call, clock):
 async def test_reset_needs_explicit_range(plugin, call):
     await Player(plugin, Bot([ME, A]))("draw")
     for body in ({}, {"scopes": []}, {"scopes": ["pairs"]}, {"scopes": ["users"], "all": True}, {"scopes": "pairs", "all": True},
-                 {"scopes": ["pairs"], "group": "", "all": "true"}):  # fmt: skip
+                 {"scopes": [["pairs"]], "all": True}, {"scopes": ["pairs"], "group": "", "all": "true"}):  # fmt: skip
         await bad(call, "reset", body)
     assert pair(plugin, ME)
 

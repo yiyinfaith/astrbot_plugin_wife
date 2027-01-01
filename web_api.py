@@ -63,7 +63,7 @@ class WebApi:
     async def reset(self, body: Mapping[str, Any]) -> dict[str, Any]:
         """必须写明范围：all 为 true 才处理所有群，免得漏传群号时误清全部。"""
         scopes = body.get("scopes")
-        if not isinstance(scopes, list) or not scopes or any(scope not in RESETS for scope in scopes):
+        if not isinstance(scopes, list) or not scopes or any(scope not in tuple(RESETS) for scope in scopes):
             raise WebError("请选择要重置的内容")
         everything = body.get("all") is True
         group = None if everything else _group(body)

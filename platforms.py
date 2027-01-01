@@ -24,6 +24,7 @@ QQ = "aiocqhttp"
 KEEP_DAYS = 30  # 说过话的人记多久
 LIST_TIMEOUT = 30
 LIST_CACHE = 600  # 名单要翻很多页，隔一会儿才重新读
+LIST_RETRY = 60  # 名单是空的，或者名单里没有要找的人时，过这么久就可以重读
 TELEGRAM_SERVICE = "777000"  # 频道转发到讨论群时用的官方账号
 
 
@@ -51,14 +52,12 @@ def target(event: AstrMessageEvent, text: str) -> str:
         if isinstance(part, Comp.At) and str(part.qq).lower() not in ignored:
             return str(part.qq)
     if event.get_platform_name() == QQ:
-        text = text.strip()
+        text = (text.split() or [""])[0]
         return text if text.isascii() and text.isdigit() and 5 <= len(text) <= 12 else ""
     message = getattr(event.message_obj.raw_message, "effective_message", None)
     for entity in getattr(message, "entities", None) or ():  # Telegram 上没有用户名的人
         if getattr(entity, "type", "") == "text_mention" and entity.user:
             return str(entity.user.id)
-    words = event.get_message_str().split(maxsplit=1)
-    text = words[1] if len(words) > 1 else text  # 昵称里可能有空格
     for user_id in re.findall(r"<@!?([\w-]+)>", text):
         if user_id.lower() not in ignored:
             return user_id
@@ -155,7 +154,8 @@ class Chats:
         self._today = today
         self._day = ""
         self._seen: dict[tuple[str, str], Member] = {}  # 今天已经保存过的，没变化就不再写
-        self._lists: dict[str, tuple[float, list[Member]]] = {}
+        self._lists: dict[str, tuple[float, list[Member]]] = {}  # 读到的时间和名单
+        self._reading: dict[str, asyncio.Lock] = {}
 
     async def remember(self, event: AstrMessageEvent) -> Member | None:
         """记下发消息的人并返回 TA。"""
@@ -183,17 +183,23 @@ class Chats:
     async def spoken(self, group_id: str) -> dict[str, Member]:
         return {member.id: member for member in await asyncio.to_thread(self._storage.seen, group_id)}
 
-    async def listed(self, event: AstrMessageEvent, group_id: str) -> list[Member]:
-        """平台给的成员名单，已经去掉机器人；拿不到时是空的。"""
-        until, members = self._lists.get(group_id, (0.0, []))
-        if until > time.monotonic():
+    async def listed(self, event: AstrMessageEvent, group_id: str, max_age: int = LIST_CACHE) -> list[Member]:
+        """平台给的成员名单，已经去掉机器人；拿不到时是空的。几个人同时要时只读一次。"""
+        async with self._reading.setdefault(group_id, asyncio.Lock()):
+            read_at, members = self._lists.get(group_id, (float("-inf"), []))
+            if time.monotonic() - read_at >= (max_age if members else LIST_RETRY):
+                members = await self._read(event, group_id)
+                self._lists[group_id] = (time.monotonic(), members)
             return members
-        members = []
+
+    async def _read(self, event: AstrMessageEvent, group_id: str) -> list[Member]:
+        members: list[Member] = []
         try:
             async with asyncio.timeout(LIST_TIMEOUT):
                 group = await event.get_group()
             members = [
-                Member(str(item.user_id), clean_name(item.nickname, ""))
+                # 有的平台查不到昵称时给的是 ID，这种当作没有昵称
+                Member(str(item.user_id), clean_name(item.nickname if item.nickname != item.user_id else "", ""))
                 for item in (group.members if group else None) or ()
                 if item.user_id and str(item.user_id) != str(event.get_self_id())
             ]
@@ -206,9 +212,6 @@ class Chats:
                 members = [replace(m, username=usernames.get(m.id, "")) for m in members if m.id not in bots]
             except Exception as exc:  # noqa: BLE001
                 logger.warning(f"[今日老婆] 没能分辨 {group_id} 里的机器人：{type(exc).__name__}")
-        if len(self._lists) > 500:
-            self._lists.clear()
-        self._lists[group_id] = (time.monotonic() + LIST_CACHE, members)
         return members
 
     async def avatar(self, event: Any, group_id: str, user_id: str) -> str | bytes:
@@ -242,9 +245,9 @@ class ChatRoster:
     def is_system(user_id: str) -> bool:
         return False  # 机器人在读名单时就去掉了
 
-    async def members(self) -> list[Member]:
+    async def members(self, max_age: int = LIST_CACHE) -> list[Member]:
         spoken = await self._chats.spoken(self._group_id)
-        listed = await self._chats.listed(self._event, self._group_id)
+        listed = await self._chats.listed(self._event, self._group_id, max_age)
         if not listed:
             self.hint = f"\n拿不到这个群的成员名单，只能选最近 {KEEP_DAYS} 天在群里说过话的人"
             return list(spoken.values())
@@ -258,12 +261,13 @@ class ChatRoster:
 
     async def member(self, wanted: str) -> Member | None:
         """按用户 ID、用户名、昵称的顺序找人。"""
-        members = await self.members()
         text = wanted.casefold()
-        for key in ("id", "username", "name"):
-            found = [member for member in members if getattr(member, key).casefold() == text]
-            if len(found) > 1 and key != "id":
-                raise Refused("群里有好几位同名的人，请 @ TA，或者写 TA 的用户 ID")
-            if found:
-                return found[0]
+        for max_age in (LIST_CACHE, LIST_RETRY):  # 可能刚进群，第二遍用更新的名单
+            members = await self.members(max_age)
+            for key in ("id", "username", "name"):
+                found = [member for member in members if getattr(member, key).casefold() == text]
+                if len(found) > 1 and key != "id":
+                    raise Refused("群里有好几位同名的人，请 @ TA，或者写 TA 的用户 ID")
+                if found:
+                    return found[0]
         return None

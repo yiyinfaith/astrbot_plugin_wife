@@ -14,6 +14,7 @@ from astrbot.api import AstrBotConfig, logger
 from astrbot.api.event import AstrMessageEvent, MessageEventResult, filter
 from astrbot.api.star import Context, Star, StarTools
 from astrbot.api.web import error_response, json_response, request
+from astrbot.core.star.filter.command import GreedyStr
 
 from . import card_renderer, platforms
 from .avatars import Avatars
@@ -74,12 +75,12 @@ class WifePlugin(Star):
         yield await self._play(event, lambda group, me, roster: self.service.breakup(group, me))
 
     @filter.command("许愿")
-    async def wish(self, event: AstrMessageEvent, target: str = ""):
+    async def wish(self, event: AstrMessageEvent, target: GreedyStr):
         """<@群友|用户ID>，指定一位还没有伴侣的群友"""
         yield await self._aim(event, target, "许愿", self.service.wish)
 
     @filter.command("强娶")
-    async def rob(self, event: AstrMessageEvent, target: str = ""):
+    async def rob(self, event: AstrMessageEvent, target: GreedyStr):
         """<@群友|用户ID>，抢走别人的伴侣，成功与否都扣次数"""
         yield await self._aim(event, target, "强娶", self.service.rob)
 
