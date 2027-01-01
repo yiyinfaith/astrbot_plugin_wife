@@ -16,7 +16,7 @@ from wife_under_test.storage import Member, Pair, Storage, StorageClosed
 
 A = "10000002"
 SCHEMA = json.loads((ROOT / "_conf_schema.json").read_text(encoding="utf-8"))
-COMMANDS = {"今日老婆", "查询老婆", "我要分手", "许愿", "强娶", "锁定", "老婆帮助"}
+COMMANDS = {"今日老婆", "查询老婆", "我要分手", "今日CP", "许愿", "强娶", "锁定", "老婆帮助"}
 SOURCES = [*ROOT.glob("*.py"), *ROOT.glob("tests/*.py")]
 
 
@@ -79,7 +79,10 @@ def test_parse_entry():
 def test_exact_command_set():
     commands = registered()
     assert set(commands) == COMMANDS
-    assert {name: alias for name, (alias, _) in commands.items() if alias} == {"老婆帮助": {"老婆菜单"}}
+    assert {name: alias for name, (alias, _) in commands.items() if alias} == {
+        "老婆帮助": {"老婆菜单"},
+        "今日CP": {"今日cp"},
+    }
     shown = {name.split(" ")[0] for _, tiles in card_renderer.COMMANDS for name, _ in tiles}
     assert shown == COMMANDS - {"老婆帮助"}
     for name in ("许愿", "强娶"):

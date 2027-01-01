@@ -11,7 +11,7 @@ from PIL import Image
 from wife_under_test import avatars as avatar_module
 from wife_under_test import card_renderer
 from wife_under_test.config import Settings
-from wife_under_test.service import Outcome
+from wife_under_test.service import Couples, Outcome
 from wife_under_test.storage import Member, Pair
 
 A = "10000002"
@@ -83,7 +83,7 @@ def test_help_card_and_text_follow_settings():
 async def test_commands_reply_with_images(make):
     plugin = await make(display={"use_card": True, "show_avatar": False})
     play = Player(plugin, Bot([ME, A]))
-    for command in ("draw", "query", "lock", "breakup", "help"):
+    for command in ("draw", "query", "couples", "lock", "breakup", "help"):
         [result] = await play.raw(command)
         [image] = result.chain
         assert isinstance(image, Comp.Image), command
@@ -92,7 +92,7 @@ async def test_commands_reply_with_images(make):
 async def test_render_failure_falls_back_to_text(make, monkeypatch):
     plugin = await make(display={"use_card": True, "show_avatar": True})
 
-    async def fetch(*users, find=None):
+    async def fetch(*users, find=None, size=640):
         return {user: picture() for user in users}
 
     def broken(*args):
@@ -101,12 +101,14 @@ async def test_render_failure_falls_back_to_text(make, monkeypatch):
     monkeypatch.setattr(plugin.avatars, "fetch", fetch)
     monkeypatch.setattr(card_renderer, "outcome_card", broken)
     monkeypatch.setattr(card_renderer, "help_card", broken)
+    monkeypatch.setattr(card_renderer, "couples_card", broken)
     play = Player(plugin, Bot([ME, A]))
     [result] = await play.raw("draw")
     assert "配对成功：昵称10000002（10000002）\n状态：普通配对" in result.get_plain_text()
     assert isinstance(result.chain[1], Comp.Image)
     assert pair(plugin, ME)
     assert "指令帮助" in await play("help")
+    assert await play("couples") == "今日 CP：共 1 对\n1. 昵称10000001 ♥ 昵称10000002（普通配对）"
 
 
 async def test_help_works_everywhere(plugin):
@@ -138,6 +140,7 @@ async def test_avatar_download(monkeypatch):
     monkeypatch.setattr(avatar_module, "MAX_BYTES", 4000)
     monkeypatch.setattr(avatar_module, "TIMEOUT", 0.5)
     avatars = avatar_module.Avatars()
+    monkeypatch.setattr(avatar_module, "PARALLEL", 2)
     found = await avatars.fetch("1", "2", "3", "4", "5")
     assert list(found) == ["1"] and found["1"] == picture()
     session = avatars._session
@@ -145,3 +148,26 @@ async def test_avatar_download(monkeypatch):
     assert session.closed
     assert await avatars.fetch("1") == {}  # 关闭后不会再建新连接
     await runner.cleanup()
+
+
+@pytest.mark.parametrize("count", [1, 2, 3, 40, 41])
+def test_couples_card_sizes(count):
+    """各种对数都排得下，超过上限时说明还有多少。"""
+    pairs = [
+        Pair("1", "2027-01-01", Member(f"a{i}", "👨‍👩‍👧" * 9), Member(f"b{i}", "W" * 60), "rob", i % 2 == 0, 0)
+        for i in range(count)
+    ]
+    couples = Couples("1", "群名" * 40, "2027-01-01", pairs)
+    image = opened(card_renderer.couples_card(couples, Settings(), {"a0": picture(), "b0": b"bad"}))
+    assert image.width == 840 and image.height < 3200
+    text = card_renderer.couples_text(couples, Settings())
+    assert f"共 {count} 对" in text and ("还有 1 对没有列出来" in text) == (count == 41)
+
+
+async def test_avatar_deadline_keeps_what_arrived(monkeypatch):
+    async def find(user):
+        await asyncio.sleep(0 if user == "快" else 5)
+        return b"data"
+
+    monkeypatch.setattr(avatar_module, "DEADLINE", 0.1)
+    assert await avatar_module.Avatars().fetch("快", "慢", find=find) == {"快": b"data"}

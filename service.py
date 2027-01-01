@@ -29,6 +29,16 @@ class Outcome:
     note: str = ""
 
 
+@dataclass(frozen=True)
+class Couples:
+    """一个群今天的全部配对，按配对的先后排列。"""
+
+    group_id: str
+    group_name: str
+    day: str
+    pairs: list[Pair]
+
+
 class WifeService:
     def __init__(self, storage: Storage, settings: Settings, zone: tzinfo | None = None) -> None:
         self.storage = storage
@@ -68,6 +78,9 @@ class WifeService:
 
     async def query(self, group_id: str, me: Member) -> Outcome:
         return await asyncio.to_thread(self._query, group_id, me)
+
+    async def couples(self, group_id: str, group_name: str) -> Couples:
+        return await asyncio.to_thread(self._couples, group_id, group_name)
 
     async def breakup(self, group_id: str, me: Member) -> Outcome:
         return await asyncio.to_thread(self._breakup, group_id, me)
@@ -127,6 +140,14 @@ class WifeService:
         self.tidy()
         pair = self._own_pair(group_id, me)
         return Outcome("今日伴侣", pair, me.id, "已锁定，今天不会被强娶" if pair.locked else "还没锁定，当心被人强娶")
+
+    def _couples(self, group_id: str, group_name: str) -> Couples:
+        self.tidy()
+        day = self.today()[0]
+        pairs = self.storage.pairs_in(group_id, day)
+        if not pairs:
+            raise Refused("群里今天还没有人配对，发送「今日老婆」抽一位吧")
+        return Couples(group_id, group_name, day, pairs)
 
     # ---------- 分手 ----------
 

@@ -8,8 +8,10 @@ from collections.abc import Awaitable, Callable
 import aiohttp
 from astrbot.api import logger
 
-URL = "https://q.qlogo.cn/headimg_dl?dst_uin={}&spec=640"
+URL = "https://q.qlogo.cn/headimg_dl?dst_uin={}&spec={}"
 TIMEOUT = 10
+DEADLINE = 20  # 一次要很多头像时，到时间就用已经拿到的
+PARALLEL = 16
 MAX_BYTES = 5 * 1024 * 1024
 
 
@@ -19,16 +21,30 @@ class Avatars:
         self._closed = False
 
     async def fetch(
-        self, *user_ids: str, find: Callable[[str], Awaitable[str | bytes]] | None = None
+        self, *user_ids: str, find: Callable[[str], Awaitable[str | bytes]] | None = None, size: int = 640
     ) -> dict[str, bytes]:
-        """find 用来查别的平台的头像，返回链接或图片内容；不传就是 QQ 头像。"""
-        found = await asyncio.gather(*(self._fetch(user, find) for user in user_ids))
-        return {user: content for user, content in zip(user_ids, found, strict=True) if content}
+        """find 用来查别的平台的头像，返回链接或图片内容；不传就是 QQ 头像，size 可以是 100、140 或 640。"""
+        found: dict[str, bytes] = {}
+        slots = asyncio.Semaphore(PARALLEL)
 
-    async def _fetch(self, user_id: str, find: Callable[[str], Awaitable[str | bytes]] | None) -> bytes | None:
+        async def get(user_id: str) -> None:
+            async with slots:
+                if content := await self._fetch(user_id, find, size):
+                    found[user_id] = content
+
+        try:
+            async with asyncio.timeout(DEADLINE):
+                await asyncio.gather(*map(get, user_ids))
+        except TimeoutError:
+            logger.warning(f"[今日老婆] 头像没能全部下载，拿到 {len(found)}/{len(user_ids)} 个")
+        return found
+
+    async def _fetch(
+        self, user_id: str, find: Callable[[str], Awaitable[str | bytes]] | None, size: int
+    ) -> bytes | None:
         if self._closed:
             return None
-        url: str | bytes = URL.format(user_id)
+        url: str | bytes = URL.format(user_id, size)
         if find:
             try:
                 async with asyncio.timeout(TIMEOUT):

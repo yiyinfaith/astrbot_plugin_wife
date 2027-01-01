@@ -197,6 +197,10 @@ class Storage:
         )
         return _pair(rows[0]) if rows else None
 
+    def pairs_in(self, group_id: str, day: str) -> list[Pair]:
+        sql = "SELECT * FROM pairs WHERE group_id = ? AND day = ? ORDER BY created_at, id"
+        return [_pair(row) for row in self._all(sql, (group_id, day))]
+
     def paired_users(self, group_id: str, day: str) -> set[str]:
         rows = self._all("SELECT user_a, user_b FROM pairs WHERE group_id = ? AND day = ?", (group_id, day))
         return {user for row in rows for user in row}

@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from .config import Settings
-from .service import KINDS, Outcome
+from .service import KINDS, Couples, Outcome
 from .storage import Member
 
 ROOT = Path(__file__).resolve().parent
@@ -46,6 +46,9 @@ HELP_WIDTH, MARGIN, GAP, COLUMNS = 840, 28, 12, 3
 TILE_HEIGHT, LOGO_SIZE = 84, 104
 SECTION_TITLE, SECTION_GAP = 38, 22
 
+LIST_LIMIT = 40  # 一张图最多放多少对，再多就太长了
+PAIR_HEIGHT, PAIR_AVATAR = 128, 60
+
 LETTERS = {"Lu", "Ll", "Lt", "Lo", "Nd", "Nl", "No", "So"}
 TARGET = "<@群友|用户ID>"
 # (分组, [(指令, 说明)])，测试会核对这里的指令和注册的指令一致
@@ -56,6 +59,7 @@ COMMANDS: list[tuple[str, list[tuple[str, str]]]] = [
             ("今日老婆", "随机抽取一位群友\n作为今天的伴侣"),
             ("查询老婆", "查看今天的伴侣\n和当前状态"),
             ("我要分手", "和当前伴侣分开\n双方进入冷静期"),
+            ("今日CP", "查看群里今天所有的配对和状态"),
         ],
     ),
     (
@@ -107,6 +111,22 @@ def outcome_text(outcome: Outcome, settings: Settings) -> str:
     if outcome.title != "已经分手":
         lines.append(f"状态：{KINDS.get(pair.kind, pair.kind)}{'，已锁定' if pair.locked else ''}")
     return "\n".join([*lines, outcome.note] if outcome.note else lines)
+
+
+def couples_text(couples: Couples, settings: Settings) -> str:
+    """配对列表的文字版。"""
+    lines = [f"今日 CP：共 {len(couples.pairs)} 对"]
+    for number, pair in enumerate(couples.pairs[:LIST_LIMIT], 1):
+        state = f"{KINDS.get(pair.kind, pair.kind)}{'，已锁定' if pair.locked else ''}"
+        lines.append(f"{number}. {_short(pair.a.name, settings)} ♥ {_short(pair.b.name, settings)}（{state}）")
+    if more := _more(couples):
+        lines.append(more)
+    return "\n".join(lines)
+
+
+def _more(couples: Couples) -> str:
+    left = len(couples.pairs) - LIST_LIMIT
+    return f"还有 {left} 对没有列出来" if left > 0 else ""
 
 
 # ---------- 文字 ----------
@@ -256,7 +276,7 @@ def _png(image: Image.Image) -> bytes:
     return buffer.getvalue()
 
 
-# ---------- 两种卡片 ----------
+# ---------- 三种卡片 ----------
 
 
 @lru_cache(maxsize=4)
@@ -283,9 +303,10 @@ def help_card(settings: Settings, prefix: str) -> bytes:
         for index, (name, desc) in enumerate(tiles):
             x0 = MARGIN + index % COLUMNS * (width + GAP)
             y0 = y + SECTION_TITLE + index // COLUMNS * (TILE_HEIGHT + GAP)
-            _tile(draw, (x0, y0, x0 + width, y0 + TILE_HEIGHT))
+            x1 = HELP_WIDTH - MARGIN if index == len(tiles) - 1 else x0 + width  # 最后一个占满剩下的位置
+            _tile(draw, (x0, y0, x1, y0 + TILE_HEIGHT))
             lines = desc.split("\n")
-            center = x0 + width / 2
+            center = (x0 + x1) / 2
             _text(draw, center, y0 + 24, name, 18, TEXT, "center")
             for row, text in enumerate(lines):
                 _text(draw, center, y0 + (51 if len(lines) > 1 else 56) + row * 18, text, 14, DESC, "center")
@@ -348,4 +369,46 @@ def outcome_card(outcome: Outcome, settings: Settings, avatars: dict[str, bytes]
     if outcome.note:
         draw.line((box[0] + 24, 370, box[2] - 24, 370), fill=BORDER)
         _text(draw, width / 2, 396, _fit(outcome.note, 18, 640), 18, DESC, "center")
+    return _png(image)
+
+
+def couples_card(couples: Couples, settings: Settings, avatars: dict[str, bytes]) -> bytes:
+    """群里今天的配对，两人一格，左右只是先后，不分谁是老婆。"""
+    shown, more = couples.pairs[:LIST_LIMIT], _more(couples)
+    columns = min(2, len(shown))
+    rows = math.ceil(len(shown) / columns)
+    top = 104
+    height = top + rows * (PAIR_HEIGHT + GAP) - GAP + (54 if more else 28)
+    image = _gradient(HELP_WIDTH, height)
+    draw = ImageDraw.Draw(image)
+    logo = _logo(56)
+    image.paste(logo, (MARGIN, 22), logo)
+    _text(draw, MARGIN + 70, 40, "今日老婆 · 今日 CP", 28, TITLE)
+    count = f"共 {len(couples.pairs)} 对"
+    subtitle = f"{_fit(couples.group_name, 16, 480)}，{count}" if couples.group_name else count
+    _text(draw, MARGIN + 70, 70, subtitle, 16, SUBTITLE)
+    _text(draw, HELP_WIDTH - MARGIN, 42, couples.day, 17, SUBTITLE, "right")
+
+    width = (HELP_WIDTH - MARGIN * 2 - GAP * (columns - 1)) // columns
+    heart = _heart(32, PRIMARY, False)
+    for index, pair in enumerate(shown):
+        x0 = MARGIN + index % columns * (width + GAP)
+        y0 = top + index // columns * (PAIR_HEIGHT + GAP)
+        last = index == len(shown) - 1
+        x1 = HELP_WIDTH - MARGIN if last else x0 + width
+        _tile(draw, (x0, y0, x1, y0 + PAIR_HEIGHT))
+        middle, side = (x0 + x1) // 2, 116
+        for member, center in ((pair.a, middle - side), (pair.b, middle + side)):
+            avatar = _avatar(avatars.get(member.id), member, PAIR_AVATAR)
+            image.paste(avatar, (center - PAIR_AVATAR // 2, y0 + 16), avatar)
+            _text(draw, center, y0 + 98, _fit(_display(member, settings), 16, 138), 16, TEXT, "center")
+        image.paste(heart, (middle - 16, y0 + 18), heart)
+        chips = [(KINDS.get(pair.kind, pair.kind), pair.kind)] + ([("已锁定", "locked")] if pair.locked else [])
+        for row, (text, kind) in enumerate(chips):
+            fill, color = CHIPS.get(kind, CHIPS["open"])
+            half, y = _width(text, 13) / 2 + 9, y0 + 56 + row * 25
+            draw.rounded_rectangle((middle - half, y, middle + half, y + 21), 10, fill=fill)
+            _text(draw, middle, y + 10.5, text, 13, color, "center")
+    if more:
+        _text(draw, HELP_WIDTH / 2, height - 27, more, 14, SUBTITLE, "center")
     return _png(image)

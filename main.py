@@ -20,7 +20,7 @@ from . import card_renderer, platforms
 from .avatars import Avatars
 from .config import Settings, parse_entry
 from .roster import Refused, Roster, RosterError, clean_name
-from .service import Outcome, People, WifeService
+from .service import Couples, Outcome, People, WifeService
 from .storage import Member, Storage, StorageClosed
 from .web_api import ROUTES, WebApi, WebError
 
@@ -73,6 +73,12 @@ class WifePlugin(Star):
     async def breakup(self, event: AstrMessageEvent):
         """和当前伴侣分开，双方进入冷静期"""
         yield await self._play(event, lambda group, me, roster: self.service.breakup(group, me))
+
+    @filter.command("今日CP", alias={"今日cp"})
+    async def couples(self, event: AstrMessageEvent):
+        """查看群里今天所有的配对和状态"""
+        name = platforms.group_name(event)
+        yield await self._play(event, lambda group, me, roster: self.service.couples(group, name))
 
     @filter.command("许愿")
     async def wish(self, event: AstrMessageEvent, target: GreedyStr):
@@ -132,7 +138,7 @@ class WifePlugin(Star):
         return await self._play(event, lambda group, me, roster: act(group, me, target, roster))
 
     async def _play(
-        self, event: AstrMessageEvent, act: Callable[[str, Member, People], Awaitable[Outcome]]
+        self, event: AstrMessageEvent, act: Callable[[str, Member, People], Awaitable[Outcome | Couples]]
     ) -> MessageEventResult:
         """执行一条玩法指令，把结果做成卡片；所有出错都变成一句看得懂的话。"""
         group_id = platforms.group_key(event)
@@ -152,6 +158,8 @@ class WifePlugin(Star):
             if name := platforms.group_name(event):  # 管理页面上好认
                 await asyncio.to_thread(self.storage.name_group, group_id, name)
             outcome = await act(group_id, me, roster)
+            if isinstance(outcome, Couples):
+                return await self._reply_couples(event, outcome)
             return await self._reply(event, outcome)
         except (Refused, StorageClosed) as exc:
             return event.plain_result(str(exc))
@@ -170,10 +178,7 @@ class WifePlugin(Star):
         avatars = {}
         if self.settings.show_avatar and pictures:
             wanted = (outcome.viewer, partner) if use_card else (partner,)
-            find = None
-            if event.get_platform_name() != platforms.QQ:
-                find = partial(self.chats.avatar, event, outcome.pair.group_id)
-            avatars = await self.avatars.fetch(*wanted, find=find)
+            avatars = await self.avatars.fetch(*wanted, find=self._finder(event, outcome.pair.group_id))
         if use_card:
             try:
                 image = await asyncio.to_thread(card_renderer.outcome_card, outcome, self.settings, avatars)
@@ -184,6 +189,25 @@ class WifePlugin(Star):
         if partner in avatars:
             chain.append(Comp.Image.fromBytes(avatars[partner]))
         return event.chain_result(chain)
+
+    async def _reply_couples(self, event: AstrMessageEvent, couples: Couples) -> MessageEventResult:
+        if self.settings.use_card and self._can_send_image(event):
+            avatars = {}
+            if self.settings.show_avatar:
+                people = [
+                    member.id for pair in couples.pairs[: card_renderer.LIST_LIMIT] for member in (pair.a, pair.b)
+                ]
+                avatars = await self.avatars.fetch(*people, find=self._finder(event, couples.group_id), size=140)
+            try:
+                image = await asyncio.to_thread(card_renderer.couples_card, couples, self.settings, avatars)
+                return event.chain_result([Comp.Image.fromBytes(image)])
+            except Exception:
+                logger.exception("[今日老婆] 配对列表图片生成失败，改发文字")
+        return event.plain_result(card_renderer.couples_text(couples, self.settings))
+
+    def _finder(self, event: AstrMessageEvent, group_id: str) -> Callable[[str], Awaitable[str | bytes]] | None:
+        """QQ 头像有固定地址，其他平台要问平台接口。"""
+        return None if event.get_platform_name() == platforms.QQ else partial(self.chats.avatar, event, group_id)
 
     def _can_send_image(self, event: AstrMessageEvent) -> bool:
         return platforms.can_send_image(event, self.context.get_config())

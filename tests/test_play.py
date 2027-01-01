@@ -99,6 +99,28 @@ async def test_query_shows_how_they_met_and_lock(plugin, kind, label):
         assert f"状态：{label}，已锁定" in await play("query", user=user)
 
 
+async def test_couples_lists_only_this_group_today(plugin, clock):
+    """谁都能看，不用自己有伴侣；只列本群今天还在一起的。"""
+    play = Player(plugin, Bot([ME, A, B, C, D]))
+    assert "今天还没有人配对" in await play("couples")
+    await couple(plugin, A, B)
+    clock.skip(seconds=1)
+    await play("wish", D, user=C)
+    await play("lock", user=C)
+    await play("wish", A, group="555666777")
+    lines = (await play("couples")).split("\n")
+    assert lines == [
+        "今日 CP：共 2 对",
+        f"1. 昵称{A} ♥ 昵称{B}（许愿）",
+        f"2. 昵称{C} ♥ 昵称{D}（许愿，已锁定）",
+    ]
+    await play("breakup", user=B)
+    assert "共 1 对" in await play("couples")
+    clock.skip(days=1)
+    assert "今天还没有人配对" in await play("couples")
+    assert "请在群里使用" in await play("couples", group="")
+
+
 # ---------- 许愿 ----------
 
 
