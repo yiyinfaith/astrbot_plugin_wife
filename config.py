@@ -24,7 +24,7 @@ class Settings:
     use_card: bool = True
     show_avatar: bool = True
     name_max_length: int = 10
-    # 隐私屏蔽：{(群号, QQ 号)}，群号为空表示所有群
+    # 隐私屏蔽：{(群号, 用户 ID)}，群号为空表示所有群
     blacklist: frozenset[tuple[str, str]] = frozenset()
 
     @classmethod
@@ -61,11 +61,16 @@ GROUPS: dict[str, tuple[str, ...]] = {
 
 
 def parse_entry(entry: Any) -> tuple[str, str] | None:
-    """「QQ号」对所有群生效，「群号:QQ号」只对一个群生效；写错的忽略。"""
-    parts = [part.strip() for part in str(entry).replace("：", ":").split(":")]
-    if not all(part.isascii() and part.isdigit() for part in parts) or len(parts) > 2:
+    """「用户ID」对所有群生效，「群号:用户ID」只对一个群生效；写错的忽略。
+
+    QQ 以外的群号是「平台ID:群号」，所以按最后一个冒号分开。
+    """
+    if not isinstance(entry, str | int):
         return None
-    return (parts[0], parts[1]) if len(parts) == 2 else (EVERY_GROUP, parts[0])
+    group, colon, user = (part.strip() for part in str(entry).replace("：", ":").rpartition(":"))
+    if not user or (colon and not group) or any(char.isspace() for char in group + user):
+        return None
+    return (group, user) if colon else (EVERY_GROUP, user)
 
 
 def _count(value: Any, default: int) -> int:

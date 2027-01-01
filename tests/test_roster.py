@@ -63,10 +63,8 @@ async def test_member_info_is_used_when_list_fails(plugin):
     )
 
 
-async def test_only_qq_groups(plugin):
-    play = Player(plugin, Bot([ME, A]))
-    assert "只支持通过 OneBot v11" in await play("draw", platform="telegram")
-    assert "请在 QQ 群里使用" in await play("draw", group="")
+async def test_private_chat(plugin):
+    assert "请在群里使用" in await Player(plugin, Bot([ME, A]))("draw", group="")
 
 
 async def test_unexpected_error_is_reported_kindly(plugin, monkeypatch):

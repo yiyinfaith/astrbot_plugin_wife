@@ -42,16 +42,16 @@ class WebApi:
         return await asyncio.to_thread(self._blacklist)
 
     async def add_blacklist(self, body: Mapping[str, Any]) -> dict[str, Any]:
-        group, user = _number(body, "group", "群号", empty=True), _number(body, "user", "QQ 号")
+        group, user = _group(body, empty=True), _user(body)
         now = self._service.today()[1]
         if (group, user) in self._service.settings.blacklist or not await asyncio.to_thread(
             self._storage.add_blacklist, group, user, now
         ):
-            raise WebError("这个 QQ 号已经在名单里了")
+            raise WebError("这个人已经在名单里了")
         return {"added": user}
 
     async def remove_blacklist(self, body: Mapping[str, Any]) -> dict[str, Any]:
-        group, user = _number(body, "group", "群号", empty=True), _number(body, "user", "QQ 号")
+        group, user = _group(body, empty=True), _user(body)
         removed = await asyncio.to_thread(self._storage.remove_blacklist, group, user)
         if (group, user) in self._service.settings.blacklist:
             self._forget(group, user)
@@ -66,7 +66,7 @@ class WebApi:
         if not isinstance(scopes, list) or not scopes or any(scope not in RESETS for scope in scopes):
             raise WebError("请选择要重置的内容")
         everything = body.get("all") is True
-        group = None if everything else _number(body, "group", "群号")
+        group = None if everything else _group(body)
         day = self._service.today()[0]
         return {"removed": await asyncio.to_thread(self._storage.reset, list(dict.fromkeys(scopes)), group, day)}
 
@@ -128,10 +128,27 @@ def _row(pair: Pair, group_name: str) -> dict[str, Any]:
     }
 
 
-def _number(body: Mapping[str, Any], key: str, label: str, *, empty: bool = False) -> str:
-    value = str(body.get(key) or "").strip()
-    if empty and not value:
-        return EVERY_GROUP
-    if not (value.isascii() and value.isdigit() and 5 <= len(value) <= 12):
-        raise WebError(f"{label}要填 5 到 12 位数字")
+def _user(body: Mapping[str, Any]) -> str:
+    value = str(body.get("user") or "").strip()
+    if not value:
+        raise WebError("请填写 QQ 号或用户 ID")
+    return _checked(value, "用户 ID")
+
+
+def _group(body: Mapping[str, Any], *, empty: bool = False) -> str:
+    """QQ 群是纯数字，其他平台是「平台ID:群号」。"""
+    value = str(body.get("group") or "").strip().replace("：", ":")
+    if not value:
+        if empty:
+            return EVERY_GROUP
+        raise WebError("请填写群号")
+    platform, colon, group = value.partition(":")
+    if not (value.isascii() and value.isdigit()) and not (colon and platform and group):
+        raise WebError("QQ 群填数字群号，其他平台填「平台ID:群号」")
+    return _checked(value, "群号")
+
+
+def _checked(value: str, label: str) -> str:
+    if len(value) > 200 or not value.isprintable() or any(char.isspace() for char in value):
+        raise WebError(f"{label}不能有空格，也不能太长")
     return value

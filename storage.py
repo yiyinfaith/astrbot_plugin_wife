@@ -10,8 +10,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 1
-SCHEMA = """
+SCHEMA_VERSION = 2
+SEEN = """
+CREATE TABLE seen (                 -- 在群里说过话的人，只有拿不到名单的平台会用到
+    group_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    username TEXT NOT NULL,
+    avatar TEXT NOT NULL,
+    day TEXT NOT NULL,              -- 最近一次说话的日期
+    PRIMARY KEY (group_id, user_id)
+) WITHOUT ROWID;
+"""
+SCHEMA = f"""
 CREATE TABLE pairs (
     id INTEGER PRIMARY KEY,
     group_id TEXT NOT NULL,
@@ -73,7 +84,7 @@ CREATE TABLE groups (
     group_id TEXT PRIMARY KEY,
     name TEXT NOT NULL
 ) WITHOUT ROWID;
-"""
+{SEEN}"""
 # 面板「重置」里能选的内容；{today} 之外的都整表处理
 RESETS = {
     "pairs": ("DELETE FROM pairs WHERE day = :today",),
@@ -92,6 +103,8 @@ class StorageClosed(RuntimeError):
 class Member:
     id: str
     name: str
+    username: str = ""  # 下面两项只在读名单时用，不随配对保存
+    avatar: str = ""
 
 
 @dataclass(frozen=True)
@@ -133,6 +146,8 @@ class Storage:
                     raise RuntimeError(f"wife.db 来自更新的插件版本（结构 {version}），请升级插件")
                 if version == 0:
                     db.executescript(f"BEGIN; {SCHEMA} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;")
+                elif version == 1:
+                    db.executescript(f"BEGIN; {SEEN} PRAGMA user_version = {SCHEMA_VERSION}; COMMIT;")
             except BaseException:
                 db.close()
                 raise
@@ -281,14 +296,27 @@ class Storage:
             (group_id, name),
         )
 
+    # ---------- 说过话的人 ----------
+
+    def see(self, group_id: str, member: Member, day: str) -> None:
+        self._write(
+            "INSERT OR REPLACE INTO seen VALUES (?, ?, ?, ?, ?, ?)",
+            (group_id, member.id, member.name, member.username, member.avatar, day),
+        )
+
+    def seen(self, group_id: str) -> list[Member]:
+        sql = "SELECT user_id, name, username, avatar FROM seen WHERE group_id = ?"
+        return [Member(*row) for row in self._all(sql, (group_id,))]
+
     # ---------- 清理与重置 ----------
 
-    def clean(self, now: int, keep_usage_from: str) -> None:
+    def clean(self, now: int, keep_usage_from: str, keep_seen_from: str) -> None:
         """删掉已经失效的冷静期、屏蔽和往日次数；配对和分手记录留着给面板统计。"""
         with self.transaction():
             self._execute("DELETE FROM cooling WHERE expires_at <= ?", (now,))
             self._execute("DELETE FROM blocks WHERE expires_at <= ?", (now,))
             self._execute("DELETE FROM usage WHERE day < ?", (keep_usage_from,))
+            self._execute("DELETE FROM seen WHERE day < ?", (keep_seen_from,))
 
     def reset(self, scopes: list[str], group_id: str | None, today: str) -> int:
         """group_id 为 None 时处理所有群。返回删掉的记录数。"""

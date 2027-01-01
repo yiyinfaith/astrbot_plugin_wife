@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import unicodedata
+import zlib
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
@@ -46,7 +47,7 @@ TILE_HEIGHT, LOGO_SIZE = 84, 104
 SECTION_TITLE, SECTION_GAP = 38, 22
 
 LETTERS = {"Lu", "Ll", "Lt", "Lo", "Nd", "Nl", "No", "So"}
-TARGET = "<@群友|QQ号>"
+TARGET = "<@群友|用户ID>"
 # (分组, [(指令, 说明)])，测试会核对这里的指令和注册的指令一致
 COMMANDS: list[tuple[str, list[tuple[str, str]]]] = [
     (
@@ -180,7 +181,7 @@ def _short(name: str, settings: Settings) -> str:
 
 
 def _display(member: Member, settings: Settings) -> str:
-    """昵称里没有能画出来的文字或表情时显示 QQ 号。"""
+    """昵称里没有能画出来的文字或表情时显示用户 ID。"""
     return _short(member.name, settings) if _initial(member.name) else member.id
 
 
@@ -240,7 +241,7 @@ def _avatar(content: bytes | None, member: Member, size: int) -> Image.Image:
         except Exception:  # noqa: BLE001 头像来自网络，坏成什么样都不该影响出卡片
             picture = None
     if picture is None:
-        picture = Image.new("RGB", (size, size), AVATAR_COLORS[int(member.id[-4:] or 0) % len(AVATAR_COLORS)])
+        picture = Image.new("RGB", (size, size), AVATAR_COLORS[zlib.crc32(member.id.encode()) % len(AVATAR_COLORS)])
         initial = _initial(member.name) or member.id[:1]
         _text(ImageDraw.Draw(picture), size / 2, size / 2, initial.upper(), size // 2, (255, 255, 255), "center")
     mask = Image.new("L", (size * 4, size * 4), 0)
@@ -321,7 +322,7 @@ def outcome_card(outcome: Outcome, settings: Settings, avatars: dict[str, bytes]
         avatar = _avatar(avatars.get(member.id), member, size)
         image.paste(avatar, (center - size // 2, top), avatar)
         _text(draw, center, top + size + 32, _fit(_display(member, settings), 24, 270), 24, TEXT, "center")
-        _text(draw, center, top + size + 60, member.id, 15, SUBTITLE, "center")
+        _text(draw, center, top + size + 60, _fit(member.id, 15, 270), 15, SUBTITLE, "center")
 
     heart = _heart(76, (172, 184, 198) if parted else PRIMARY, parted)
     if not parted:

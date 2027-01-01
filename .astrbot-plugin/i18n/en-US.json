@@ -2,7 +2,7 @@
   "metadata": {
     "display_name": "Daily Wife",
     "short_desc": "Draw a daily partner from your group, with wishes, steals and locks",
-    "desc": "Draws one group member as your partner each day. Members can wish for someone, steal a partner, lock the pairing or break up, with results shown as picture cards and a management page included. Works through OneBot v11 with SnowLuma, LLBot and other standard implementations, no setup required"
+    "desc": "Draws one group member as your partner each day. Members can wish for someone, steal a partner, lock the pairing or break up, with results shown as picture cards and a management page included. Works on QQ, Telegram, Discord, Slack, KOOK, Lark, DingTalk and more, no setup required"
   },
   "views": {
     "dashboard": {
@@ -54,7 +54,7 @@
         "hint": "When off, results are sent as text with the partner's avatar"
       },
       "show_avatar": {
-        "description": "Show QQ avatars",
+        "description": "Show avatars",
         "hint": "When off, avatars are not downloaded and cards show the first character of the name"
       },
       "name_max_length": {
@@ -67,7 +67,7 @@
       "hint": "The QQ group assistant, official QQ bots and the bot itself never take part",
       "blacklist": {
         "description": "Blacklist",
-        "hint": "People listed here are never drawn, wished for or stolen, and cannot draw either. Enter a QQ number for all groups, or \"group:QQ\" for one group. The management page has its own list, and both apply"
+        "hint": "People listed here are never drawn, wished for or stolen, and cannot draw either. Enter a QQ number or user ID for all groups, or \"group:user ID\" for one group; outside QQ the group is written as \"platform ID:group\", as shown on the management page. The management page has its own list, and both apply"
       }
     }
   }

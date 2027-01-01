@@ -1,4 +1,4 @@
-import { CustomSelect } from "./custom-select.js?v=1.0.0-2";
+import { CustomSelect } from "./custom-select.js?v=1.0.0-3";
 
 const bridge = window.AstrBotPluginView;
 const $ = (id) => document.getElementById(id);
@@ -72,7 +72,7 @@ async function loadOverview() {
   const figure = (label, value) => el("div", { class: "figure" }, el("small", {}, label), el("strong", {}, String(value)));
   $("groups").replaceChildren(...groups.map((group) => el("div", { class: "row group-row" },
     el("div", { class: "who" }, el("strong", {}, group.name || `群 ${group.id}`),
-      el("small", {}, `${group.name ? `${group.id}，` : ""}${group.last_day ? `最近配对 ${group.last_day}` : "还没有配对"}`)),
+      el("small", { title: group.id }, `${group.name ? `${group.id}，` : ""}${group.last_day ? `最近配对 ${group.last_day}` : "还没有配对"}`)),
     figure("今日配对", group.today), figure("今日分手", group.breakups), figure("冷静期", group.cooling), figure("累计配对", group.total),
     el("div", { class: "actions" },
       el("button", { type: "button", class: "btn line", onclick: () => showPairs(group) }, "查看配对"),
@@ -97,7 +97,7 @@ async function loadPairs() {
   fill($("pair-group"), [["", "全部群"], ...state.groups.map(({ id }) => [id, groupLabel(id)])], group);
   fill($("pair-day"), data.days.map((value) => [value, value === data.today ? `今天（${value}）` : value]), day || data.today);
   $("pair-count").textContent = `共 ${data.total} 对`;
-  const person = ({ id, name }) => el("div", { class: "who" }, el("strong", { title: name }, name), el("small", {}, id));
+  const person = ({ id, name }) => el("div", { class: "who" }, el("strong", { title: name }, name), el("small", { title: id }, id));
   $("pairs").replaceChildren(...data.items.map((pair) => {
     const heart = el("span", { "aria-hidden": "true" });
     heart.innerHTML = '<svg class="heart" viewBox="0 0 24 24"><path d="M12 21S3 15.800 3 9.200A4.900 4.900 0 0 1 12 6.400a4.900 4.900 0 0 1 9 2.800C21 15.800 12 21 12 21z"/></svg>';
@@ -125,7 +125,7 @@ async function loadBlacklist() {
   toggleOther();
   $("ban-title").textContent = `名单（${items.length}）`;
   $("bans").replaceChildren(...items.map((item) => el("div", { class: "row ban-row" },
-    el("div", { class: "who" }, el("strong", {}, item.user), el("small", {}, item.group ? "只在一个群生效" : "对所有群生效")),
+    el("div", { class: "who" }, el("strong", { title: item.user }, item.user), el("small", {}, item.group ? "只在一个群生效" : "对所有群生效")),
     el("div", { class: "who" }, el("strong", {}, item.group ? groupLabel(item.group) : "所有群")),
     el("div", { class: "muted" }, item.source === "config" ? "来自插件配置" : `添加于 ${time(item.at)}`),
     el("button", { type: "button", class: "btn line warn", onclick: () => askUnban(item) }, "移除"))));

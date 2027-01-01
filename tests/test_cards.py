@@ -92,7 +92,7 @@ async def test_commands_reply_with_images(make):
 async def test_render_failure_falls_back_to_text(make, monkeypatch):
     plugin = await make(display={"use_card": True, "show_avatar": True})
 
-    async def fetch(*users):
+    async def fetch(*users, find=None):
         return {user: picture() for user in users}
 
     def broken(*args):

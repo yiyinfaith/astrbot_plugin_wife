@@ -1,4 +1,4 @@
-"""群成员读取：直接走 AstrBot 已经连好的 OneBot v11 接口，不需要另外配置地址。"""
+"""QQ 群成员读取：直接走 AstrBot 已经连好的 OneBot v11 接口，不需要另外配置地址。"""
 
 from __future__ import annotations
 
@@ -25,6 +25,10 @@ class RosterError(Exception):
     """协议端没能给出群成员。"""
 
 
+class Refused(Exception):
+    """按规则不能这么做，文字直接回复给用户。"""
+
+
 def is_system_account(user_id: str) -> bool:
     if not (user_id.isascii() and user_id.isdigit()):
         return True
@@ -40,7 +44,10 @@ def clean_name(name: Any, fallback: str) -> str:
 
 
 class Roster:
-    """一个群的成员名单，每条指令临时建一个。"""
+    """一个 QQ 群的成员名单，每条指令临时建一个。"""
+
+    hint = ""  # 找不到人时的补充说明，QQ 能拿到完整名单，不需要
+    is_system = staticmethod(is_system_account)
 
     def __init__(self, bot: Any, group_id: str, self_id: str) -> None:
         self._bot = bot

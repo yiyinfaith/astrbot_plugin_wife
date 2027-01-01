@@ -1,6 +1,6 @@
 name: astrbot_plugin_wife
 display_name: 今日老婆
-desc: 群聊每日老婆插件：每天随机抽取一位群友做伴侣，可以许愿、强娶、锁定和分手，结果以卡片图片展示，附管理页面。通过 OneBot v11 接入，支持 SnowLuma、LLBot 等协议端，零配置即可使用
+desc: 群聊每日老婆插件：每天随机抽取一位群友做伴侣，可以许愿、强娶、锁定和分手，结果以卡片图片展示，附管理页面。支持 QQ、Telegram、Discord、Slack、KOOK、飞书、钉钉等平台，零配置即可使用
 short_desc: 每天抽一位群友做伴侣，支持许愿、强娶和锁定
 version: v1.0.0
 author: "一吟Faith"
@@ -15,5 +15,18 @@ views:
     icon: views/dashboard/icon.svg
 support_platforms:
   - aiocqhttp
+  - qq_official
+  - qq_official_webhook
+  - telegram
+  - discord
+  - slack
+  - kook
+  - lark
+  - dingtalk
+  - mattermost
+  - wecom_ai_bot
+  - satori
+  - misskey
+  - line
 help: |
   发送「老婆帮助」查看玩法和指令；在插件详情页的「今日老婆管理」里查看配对、管理黑名单和重置数据

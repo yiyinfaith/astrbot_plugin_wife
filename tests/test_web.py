@@ -95,22 +95,24 @@ async def test_blacklist_add_and_remove(plugin, call):
     await good(call, "blacklist/add", {"user": A})
     await good(call, "blacklist/add", {"user": B, "group": GROUP})
     assert "已经在名单里" in await bad(call, "blacklist/add", {"user": A, "group": ""})
-    for body in ({}, {"user": "abc"}, {"user": "1234"}, {"user": A, "group": "x"}, None, [1]):
+    for body in ({}, {"user": "a b"}, {"user": "x" * 201}, {"user": A, "group": "x"}, {"user": A, "group": "x:"}, None, [1]):
         await bad(call, "blacklist/add", body)
     items = (await good(call, "blacklist"))["items"]
     assert {(item["group"], item["user"], item["source"]) for item in items} == {("", A, "panel"), (GROUP, B, "panel")}
     assert plugin.service.excluded(OTHER) == {A} and plugin.service.excluded(GROUP) == {A, B}
+    await good(call, "blacklist/add", {"user": "ou_x", "group": "lark：oc_1"})
+    await good(call, "blacklist/remove", {"user": "ou_x", "group": "lark:oc_1"})
     await good(call, "blacklist/remove", {"user": A})
     assert "可能已经移除" in await bad(call, "blacklist/remove", {"user": A})
 
 
 async def test_config_blacklist_can_be_removed_from_panel(make, monkeypatch):
-    plugin = await make(privacy={"blacklist": [A, f"{GROUP}：{B}", "看不懂的内容"]})
+    plugin = await make(privacy={"blacklist": [A, f"{GROUP}：{B}", "看不懂 的内容"]})
     call = caller(plugin, monkeypatch)
     assert {item["source"] for item in (await good(call, "blacklist"))["items"]} == {"config"}
     assert "已经在名单里" in await bad(call, "blacklist/add", {"user": A})
     await good(call, "blacklist/remove", {"user": B, "group": GROUP})
-    assert plugin.config["privacy"]["blacklist"] == [A, "看不懂的内容"] and plugin.config.saved == 1
+    assert plugin.config["privacy"]["blacklist"] == [A, "看不懂 的内容"] and plugin.config.saved == 1
     assert plugin.service.excluded(GROUP) == {A}
 
 

@@ -12,15 +12,13 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, tzinfo
 
 from .config import EVERY_GROUP, Settings
-from .roster import Roster, is_system_account
+from .platforms import KEEP_DAYS, ChatRoster
+from .roster import Refused, Roster
 from .storage import Member, Pair, Storage
 
 KINDS = {"draw": "普通配对", "wish": "许愿", "rob": "强娶"}
+People = Roster | ChatRoster
 PAIRED = "你今天已经有伴侣了，先发「我要分手」才能{action}"
-
-
-class Refused(Exception):
-    """按规则不能这么做，文字直接回复给用户。"""
 
 
 @dataclass(frozen=True)
@@ -48,7 +46,10 @@ class WifeService:
         """每天第一次有人用时清理一次过期数据，不需要后台定时任务。"""
         day, now = self.today()
         if day != self._cleaned:
-            self.storage.clean(now, (self.clock() - timedelta(days=1)).strftime("%Y-%m-%d"))
+            yesterday, month_ago = (
+                (self.clock() - timedelta(days=days)).strftime("%Y-%m-%d") for days in (1, KEEP_DAYS)
+            )
+            self.storage.clean(now, yesterday, month_ago)
             self._cleaned = day
 
     def excluded(self, group_id: str) -> set[str]:
@@ -58,12 +59,12 @@ class WifeService:
 
     # ---------- 指令 ----------
 
-    async def draw(self, group_id: str, me: Member, roster: Roster) -> Outcome:
+    async def draw(self, group_id: str, me: Member, roster: People) -> Outcome:
         existing = await asyncio.to_thread(self._before_draw, group_id, me)
         if existing:
             return existing
         members = await roster.members()
-        return await asyncio.to_thread(self._draw, group_id, me, members)
+        return await asyncio.to_thread(self._draw, group_id, me, members, roster.hint)
 
     async def query(self, group_id: str, me: Member) -> Outcome:
         return await asyncio.to_thread(self._query, group_id, me)
@@ -71,16 +72,16 @@ class WifeService:
     async def breakup(self, group_id: str, me: Member) -> Outcome:
         return await asyncio.to_thread(self._breakup, group_id, me)
 
-    async def wish(self, group_id: str, me: Member, target_id: str, roster: Roster) -> Outcome:
-        self._check_target(me, target_id, "许愿")
+    async def wish(self, group_id: str, me: Member, target_id: str, roster: People) -> Outcome:
+        self._check_target(me, target_id, "许愿", roster)
         await asyncio.to_thread(self._check_wish, group_id, me)
-        target = await self._find(roster, target_id)
+        target = await self._find(me, target_id, "许愿", roster)
         return await asyncio.to_thread(self._wish, group_id, me, target)
 
-    async def rob(self, group_id: str, me: Member, target_id: str, roster: Roster) -> Outcome:
-        self._check_target(me, target_id, "强娶")
+    async def rob(self, group_id: str, me: Member, target_id: str, roster: People) -> Outcome:
+        self._check_target(me, target_id, "强娶", roster)
         await asyncio.to_thread(self._check_rob, group_id, me)
-        target = await self._find(roster, target_id)
+        target = await self._find(me, target_id, "强娶", roster)
         result = await asyncio.to_thread(self._rob, group_id, me, target)
         if isinstance(result, str):  # 失败也算一次，次数已经记下了
             raise Refused(result)
@@ -95,7 +96,7 @@ class WifeService:
         self.tidy()
         return self._before_draw_again(group_id, me)
 
-    def _draw(self, group_id: str, me: Member, members: list[Member]) -> Outcome:
+    def _draw(self, group_id: str, me: Member, members: list[Member], hint: str) -> Outcome:
         with self.storage.transaction():
             existing = self._before_draw_again(group_id, me)
             if existing:
@@ -107,9 +108,9 @@ class WifeService:
                 | self.storage.cooling_with(group_id, me.id, now)
                 | self.excluded(group_id)
             )
-            candidates = [m for m in members if m.id not in unavailable and not is_system_account(m.id)]
+            candidates = [member for member in members if member.id not in unavailable]
             if not candidates:
-                raise Refused("群里暂时没有合适的人选，大家都配对了或者还在冷静期")
+                raise Refused("群里暂时没有合适的人选，大家都配对了或者还在冷静期" + hint)
             pair = Pair(group_id, day, me, self.choose(candidates), "draw", False, now)
             self.storage.add_pair(pair)
         return Outcome("配对成功", pair, me.id, "今天就是 TA 了，好好对待 TA")
@@ -270,17 +271,20 @@ class WifeService:
         return ""
 
     @staticmethod
-    def _check_target(me: Member, target_id: str, action: str) -> None:
+    def _check_target(me: Member, target_id: str, action: str, roster: People) -> None:
         if target_id == me.id:
             raise Refused(f"不能{action}自己")
-        if is_system_account(target_id):
+        if roster.is_system(target_id):
             raise Refused(f"不能{action}系统账号")
 
     @staticmethod
-    async def _find(roster: Roster, target_id: str) -> Member:
+    async def _find(me: Member, target_id: str, action: str, roster: People) -> Member:
         target = await roster.member(target_id)
         if target is None:
-            raise Refused(f"群里找不到 {target_id}，或者 TA 是机器人")
+            who = f" {target_id}" if target_id.isdigit() else "这位群友"  # 别人写的文字不原样发回群里
+            raise Refused(f"群里找不到{who}，或者 TA 是机器人{roster.hint}")
+        if target.id == me.id:  # 写的是自己的用户名或昵称
+            raise Refused(f"不能{action}自己")
         return target
 
 

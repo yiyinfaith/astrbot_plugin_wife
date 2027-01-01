@@ -25,6 +25,9 @@ def registered():
     for handler in star_handlers_registry:
         if handler.handler_module_path == main.__name__:
             for item in handler.event_filters:
+                if handler.handler_name == "notice":  # 只看 QQ 以外的平台
+                    assert isinstance(item, main.OtherPlatformGroup)
+                    continue
                 assert isinstance(item, CommandFilter), "只用普通指令，不用正则、指令组和全量监听"
                 found[item.command_name] = (item.alias, handler.desc)
     return found
@@ -69,7 +72,8 @@ def test_settings_accept_zero_and_broken_sections():
 def test_parse_entry():
     assert parse_entry(" 123456 ") == ("", "123456") and parse_entry(123456) == ("", "123456")
     assert parse_entry("111：222") == ("111", "222")
-    assert parse_entry("1:2:3") is parse_entry("") is parse_entry("群:1") is None
+    assert parse_entry("telegram:-100123: 456") == ("telegram:-100123", "456") and parse_entry("ou_a") == ("", "ou_a")
+    assert all(parse_entry(bad) is None for bad in ("", ":1", "1:", "有 空格", None, ["1"]))
 
 
 def test_exact_command_set():
