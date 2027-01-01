@@ -1,4 +1,4 @@
-import { CustomSelect } from "./custom-select.js?v=1.0.0-4";
+import { CustomSelect } from "./custom-select.js?v=1.0.1";
 
 const bridge = window.AstrBotPluginView;
 const $ = (id) => document.getElementById(id);

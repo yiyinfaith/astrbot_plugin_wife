@@ -2,7 +2,7 @@ name: astrbot_plugin_wife
 display_name: 今日老婆
 desc: 群聊每日老婆插件：每天随机抽取一位群友做伴侣，可以许愿、强娶、锁定和分手，结果以卡片图片展示，附管理页面。支持 QQ、Telegram、Discord、Slack、KOOK、飞书、钉钉等平台，零配置即可使用
 short_desc: 每天抽一位群友做伴侣，支持许愿、强娶和锁定
-version: v1.0.0
+version: v1.0.1
 author: "一吟Faith"
 logo: logo.png
 category: game

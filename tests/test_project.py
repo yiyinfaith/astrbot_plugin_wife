@@ -105,7 +105,7 @@ def test_command_filter_parses_targets():
 def test_metadata_and_locales():
     meta = yaml.safe_load((ROOT / "metadata.yaml").read_text(encoding="utf-8"))
     assert (meta["name"], meta["display_name"], meta["author"], meta["version"], meta["category"]) == (
-        "astrbot_plugin_wife", "今日老婆", "一吟Faith", "v1.0.0", "game",
+        "astrbot_plugin_wife", "今日老婆", "一吟Faith", "v1.0.1", "game",
     )  # fmt: skip
     for language in ("zh-CN", "en-US"):
         text = json.loads((ROOT / f".astrbot-plugin/i18n/{language}.json").read_text(encoding="utf-8"))
