@@ -25,21 +25,21 @@ SYSTEM_FONTS = (
     Path("C:/Windows/Fonts/malgun.ttf"),
 )
 
-BG_TOP, BG_BOTTOM = (255, 238, 243), (255, 255, 255)
-PRIMARY = (226, 92, 128)
-TITLE = (158, 46, 82)
-SUBTITLE = (138, 112, 122)
-TEXT = (48, 34, 40)
-DESC = (118, 100, 108)
-CARD, BORDER, SHADOW = (255, 255, 255), (244, 218, 227), (246, 226, 233)
+BG_TOP, BG_BOTTOM = (232, 244, 254), (255, 255, 255)
+PRIMARY = (47, 143, 211)
+TITLE = (26, 84, 146)
+SUBTITLE = (104, 120, 138)
+TEXT = (32, 40, 50)
+DESC = (98, 110, 126)
+CARD, BORDER, SHADOW = (255, 255, 255), (214, 228, 242), (222, 233, 244)
 CHIPS = {  # 底色、文字色
-    "draw": ((255, 234, 240), (190, 62, 100)),
+    "draw": ((227, 242, 253), (28, 104, 168)),
     "wish": ((255, 243, 218), (160, 100, 10)),
-    "rob": ((233, 238, 255), (66, 88, 180)),
+    "rob": ((238, 234, 254), (100, 76, 184)),
     "locked": ((226, 246, 234), (32, 124, 74)),
-    "open": ((243, 240, 241), (120, 106, 112)),
+    "open": ((240, 242, 245), (100, 110, 122)),
 }
-AVATAR_COLORS = ((240, 128, 156), (122, 162, 232), (242, 170, 92), (112, 190, 160), (172, 142, 226))
+AVATAR_COLORS = ((92, 168, 226), (122, 148, 232), (240, 168, 88), (92, 186, 168), (158, 136, 224))
 
 HELP_WIDTH, MARGIN, GAP, COLUMNS = 840, 28, 12, 3
 TILE_HEIGHT, LOGO_SIZE = 84, 104
@@ -58,7 +58,7 @@ COMMANDS: list[tuple[str, list[tuple[str, str]]]] = [
         ],
     ),
     (
-        "进阶玩法",
+        "互动玩法",
         [
             (f"许愿 {TARGET}", "指定一位还没有\n伴侣的群友"),
             (f"强娶 {TARGET}", "抢走别人的伴侣\n成功与否都扣次数"),
@@ -316,14 +316,14 @@ def outcome_card(outcome: Outcome, settings: Settings, avatars: dict[str, bytes]
         ring = Image.new("L", (size * 4, size * 4), 0)
         ImageDraw.Draw(ring).ellipse((0, 0, size * 4 - 1, size * 4 - 1), fill=255)
         ring = ring.resize((size + 12, size + 12), Image.Resampling.LANCZOS)
-        color = Image.new("RGB", ring.size, BORDER if parted else (250, 196, 212))
+        color = Image.new("RGB", ring.size, BORDER if parted else (176, 217, 246))
         image.paste(color, (center - ring.width // 2, top - 6), ring)
         avatar = _avatar(avatars.get(member.id), member, size)
         image.paste(avatar, (center - size // 2, top), avatar)
         _text(draw, center, top + size + 32, _fit(_display(member, settings), 24, 270), 24, TEXT, "center")
         _text(draw, center, top + size + 60, member.id, 15, SUBTITLE, "center")
 
-    heart = _heart(76, (196, 178, 184) if parted else PRIMARY, parted)
+    heart = _heart(76, (172, 184, 198) if parted else PRIMARY, parted)
     if not parted:
         glow = Image.new("RGBA", (140, 140), (255, 255, 255, 0))
         glow.paste(heart, (32, 32), heart)

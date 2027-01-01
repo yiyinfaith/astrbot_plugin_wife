@@ -15,7 +15,7 @@ class Settings:
     max_daily_breakups: int = 3
     breakup_block_hours: int = 24
     cooling_hours: int = 48
-    # 进阶互动次数
+    # 互动次数
     daily_wishes: int = 1
     daily_robs: int = 2
     daily_locks: int = 1

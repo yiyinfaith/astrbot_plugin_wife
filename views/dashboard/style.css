@@ -136,7 +136,7 @@ input[type="search"]:focus, .field input:focus, .custom-select.open .custom-sele
 .figure strong { font-weight: 600; font-variant-numeric: tabular-nums; }
 .actions, .badges { display: flex; gap: 6px; flex-wrap: wrap; }
 .badges { justify-content: flex-end; }
-.heart { width: 18px; height: 18px; fill: #e25c80; }
+.heart { width: 18px; height: 18px; fill: var(--primary); }
 .badge { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; background: var(--muted-bg); color: var(--muted); }
 .badge.wish { background: var(--warning-tonal); color: var(--warning); }
 .badge.rob { background: var(--primary-tonal); color: var(--primary-text); }

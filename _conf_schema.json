@@ -26,7 +26,7 @@
   },
   "interaction": {
     "type": "object",
-    "description": "进阶互动次数",
+    "description": "互动次数",
     "hint": "每个人在每个群里分开计算，零点后恢复",
     "items": {
       "daily_wishes": {
